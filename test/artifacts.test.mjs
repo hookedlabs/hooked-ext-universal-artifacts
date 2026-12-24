@@ -693,3 +693,24 @@ describe('Universal Artifacts Extension', () => {
     });
   });
 });
+
+describe('engines other than Claude Code', () => {
+  it('knows the tools under every engine name', () => {
+    for (const n of ['mcp__artifacts__artifacts_create', 'artifacts_artifacts_create', 'mcp_artifacts.artifacts_create', 'artifacts_create']) {
+      expect(isArtifactsTool(n)).toBe(true);
+    }
+    expect(isArtifactsTool('other')).toBe(false);
+    expect(isArtifactsTool('mcp__x__artifacts_delete')).toBe(false);
+  });
+
+  it('reads an ACP journal: the name is a kind, the title the tool', () => {
+    const scanner = universalArtifactScanner();
+    scanner.feed({ t: 'tool', id: 't1', name: 'other', title: 'mcp_artifacts.artifacts_create', input: { name: 'Plan', type: 'markdown' }, status: 'pending', ts: '2026-12-24T10:00:00Z' });
+    scanner.feed({ t: 'tool_update', id: 't1', status: 'completed', output: JSON.stringify({ slug: 'plan-1', url: '/x' }), ts: '2026-12-24T10:00:01Z' });
+    scanner.feed({ t: 'tool', id: 't2', name: 'execute', title: 'ls', input: {}, ts: '2026-12-24T10:00:02Z' });
+    scanner.feed({ t: 'tool_update', id: 't2', status: 'completed', output: JSON.stringify({ slug: 'nope' }) });
+    scanner.feed({ t: 'tool', id: 't3', name: 'other', title: 'mcp_artifacts.artifacts_update', input: { slug: 'plan-1' }, ts: '2026-12-24T10:01:00Z' });
+    scanner.feed({ t: 'tool_update', id: 't3', status: 'completed', rawOutput: { structuredContent: { slug: 'plan-1', version: 2 } }, output: 'ok' });
+    expect(scanner.list()).toEqual([expect.objectContaining({ slug: 'plan-1', name: 'Plan', type: 'markdown' })]);
+  });
+});
